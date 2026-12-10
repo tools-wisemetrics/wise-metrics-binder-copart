@@ -97,7 +97,7 @@ const Funnel = () => {
 
   const { rawSnapshot } = useFunnel();
 
-  const sortedFunnelStages02 = filtrarFunilPorPeriodo(rawSnapshot, '01-06-2026', '05-06-2026');
+  const sortedFunnelStages02 = filtrarFunilPorPeriodo(rawSnapshot, '01-06-2026', '03-06-2026');
 
   useEffect(() => {
     console.log('Pacing loaded   ==========> ', sortedFunnelStages02);

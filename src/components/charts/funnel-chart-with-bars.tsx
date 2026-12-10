@@ -165,7 +165,7 @@ export function FunnelChartWithBars({
   };
 
   useEffect(() => {
-    const dadosFiltrados = filtrarPorTipoFunil(sortedFunnelStages02, `Leilão Comprar`);
+    const dadosFiltrados = filtrarPorTipoFunil(sortedFunnelStages02, activeFilter);
     const dadosFiltradosSomados = somarPorStepName(dadosFiltrados.flatMap((item) => item.etapas ?? []));
     const dadosFiltradosNormalizados = normalizarDados(dadosFiltradosSomados);
 
@@ -196,35 +196,35 @@ export function FunnelChartWithBars({
         </div>
 
         {/* Texto + 2 botões alinhados à direita */}
-        {/* {hasFilter && (
+        {hasFilter && (
           <div className='flex flex-wrap items-center gap-2'>
             <span className='text-xs font-bold text-[#6c7685] mr-1'>Selecione o filtro</span>
 
             <button
               type='button'
-              onClick={() => handleFilterClick('opcao1')}
+              onClick={() => handleFilterClick('Select Comprar')}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
-                activeFilter === 'opcao1'
+                activeFilter === 'Select Comprar'
                   ? 'bg-[#0b1f3a] text-white'
                   : 'bg-[#f4f7fb] text-[#4a6080] border border-[#dfe6ee] hover:border-[#00b8cf]'
               }`}
             >
-              Filtro 1
+              Select Comprar
             </button>
 
             <button
               type='button'
-              onClick={() => handleFilterClick('opcao2')}
+              onClick={() => handleFilterClick('Leilão Comprar')}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
-                activeFilter === 'opcao2'
+                activeFilter === 'Leilão Comprar'
                   ? 'bg-[#0b1f3a] text-white'
                   : 'bg-[#f4f7fb] text-[#4a6080] border border-[#dfe6ee] hover:border-[#00b8cf]'
               }`}
             >
-              Filtro 2
+              Leilão Comprar
             </button>
           </div>
-        )} */}
+        )}
       </div>
 
       <div style={{ height }} className='w-full select-none'>
