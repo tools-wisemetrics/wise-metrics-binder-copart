@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip } from 'recharts';
 import { CardWrapper } from '@/components/layout/page-header';
 import { Filter } from 'lucide-react';
@@ -11,15 +11,33 @@ const subscribeToMount = () => () => {};
 const getMountedSnapshot = () => true;
 const getServerSnapshot = () => false;
 
-type FunnelStageBar = {
-  label: string;
-  value: number;
-  shareOfTop?: number;
-  description?: string;
+export type TipoFunilFiltro = 'Select Comprar' | 'Leilão Comprar' | 'Vender';
+
+export type TFunilProps = {
+  ordemFunil: number;
+  stepName: string;
+  totalUsers: number;
 };
 
+export type TFiltroProps = {
+  tpFunil: TipoFunilFiltro | string;
+  etapas: TFunilProps[];
+};
+
+export interface TDadosFiltrados {
+  date: string;
+  funis: TFiltroProps[];
+}
+
+export interface TDadosFiltradosNormalizados {
+  label: string;
+  value: number;
+  shareOfTop: number;
+  description?: string;
+}
+
 type FunnelChartWithBarsProps = {
-  stages: FunnelStageBar[];
+  sortedFunnelStages02: TDadosFiltrados[];
   title: string;
   hasFilter?: boolean;
 };
@@ -30,7 +48,7 @@ interface StageBarShapeProps {
   width?: number;
   height?: number;
   background?: { width?: number };
-  payload?: FunnelStageBar;
+  payload?: TDadosFiltradosNormalizados;
 }
 
 function CenteredFunnelCardShape({ y = 0, width = 0, height = 0, background, payload }: StageBarShapeProps) {
@@ -88,21 +106,76 @@ function CenteredFunnelCardShape({ y = 0, width = 0, height = 0, background, pay
   );
 }
 
-export function FunnelChartWithBars({ stages, title, hasFilter = true }: FunnelChartWithBarsProps) {
+export function FunnelChartWithBars({
+  sortedFunnelStages02,
+  title,
+  hasFilter = true,
+}: FunnelChartWithBarsProps) {
   const mounted = useSyncExternalStore(subscribeToMount, getMountedSnapshot, getServerSnapshot);
-  const [activeFilter, setInternalFilter] = useState('opcao1');
+  const [activeFilter, setInternalFilter] = useState<TipoFunilFiltro>('Select Comprar');
 
-  const chartData = useMemo<FunnelStageBar[]>(() => {
-    if (!stages || stages.length === 0) return [];
-    const topValue = stages[0]?.value > 0 ? stages[0].value : 1;
+  const [filteredData, setFilteredData] = useState<TDadosFiltradosNormalizados[] | []>([]);
 
-    return stages.map((stage) => ({
-      ...stage,
-      shareOfTop: (stage.value / topValue) * 100,
+  const height = Math.max(filteredData.length * 76, 160);
+
+  const handleFilterClick = (filter: TipoFunilFiltro) => {
+    setInternalFilter(filter);
+  };
+
+  const filtrarPorTipoFunil = (dados: TDadosFiltrados[], activeFilter: TipoFunilFiltro) => {
+    return dados
+      .map((dia) => {
+        const etapasDoFiltro = dia.funis.filter((funil) => funil.tpFunil === activeFilter);
+
+        return {
+          data: etapasDoFiltro,
+        };
+      })
+      .filter((item) => item.data.length > 0)
+      .flatMap((item) => item.data);
+  };
+
+  const somarPorStepName = (etapas: TFunilProps[]): TFunilProps[] => {
+    const mapa = new Map();
+
+    for (const etapa of etapas) {
+      const atual = mapa.get(etapa.stepName);
+
+      if (atual) {
+        atual.totalUsers += etapa.totalUsers;
+      } else {
+        mapa.set(etapa.stepName, {
+          stepName: etapa.stepName,
+          totalUsers: etapa.totalUsers,
+          ordemFunil: etapa.ordemFunil,
+        });
+      }
+    }
+
+    return Array.from(mapa.values()).sort((a, b) => a.ordemFunil - b.ordemFunil);
+  };
+
+  const normalizarDados = (totalFilteredData: TFunilProps[]): TDadosFiltradosNormalizados[] => {
+    return totalFilteredData.map((item) => ({
+      label: item.stepName,
+      value: item.totalUsers,
+      shareOfTop: item.ordemFunil,
+      description: item.stepName,
     }));
-  }, [stages]);
+  };
 
-  const height = Math.max(chartData.length * 76, 160);
+  useEffect(() => {
+    const dadosFiltrados = filtrarPorTipoFunil(sortedFunnelStages02, `Leilão Comprar`);
+    const dadosFiltradosSomados = somarPorStepName(dadosFiltrados.flatMap((item) => item.etapas ?? []));
+    const dadosFiltradosNormalizados = normalizarDados(dadosFiltradosSomados);
+
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setFilteredData(dadosFiltradosNormalizados);
+
+    console.log('DADOS FILTRADOS   ==> ', dadosFiltrados);
+    console.log('DADOS SOMADOS  ==>', dadosFiltradosSomados);
+    console.log('DADOS NORMALIZADOS  ==>', dadosFiltradosNormalizados);
+  }, [activeFilter]);
 
   if (!mounted) {
     return (
@@ -111,10 +184,6 @@ export function FunnelChartWithBars({ stages, title, hasFilter = true }: FunnelC
       </CardWrapper>
     );
   }
-
-  const handleFilterClick = (filter: string) => {
-    setInternalFilter(filter);
-  };
 
   return (
     <CardWrapper>
@@ -127,7 +196,7 @@ export function FunnelChartWithBars({ stages, title, hasFilter = true }: FunnelC
         </div>
 
         {/* Texto + 2 botões alinhados à direita */}
-        {hasFilter && (
+        {/* {hasFilter && (
           <div className='flex flex-wrap items-center gap-2'>
             <span className='text-xs font-bold text-[#6c7685] mr-1'>Selecione o filtro</span>
 
@@ -155,12 +224,12 @@ export function FunnelChartWithBars({ stages, title, hasFilter = true }: FunnelC
               Filtro 2
             </button>
           </div>
-        )}
+        )} */}
       </div>
 
       <div style={{ height }} className='w-full select-none'>
         <ResponsiveContainer width='100%' height='100%'>
-          <BarChart data={chartData} layout='vertical' margin={{ top: 8, right: 16, left: 16, bottom: 8 }}>
+          <BarChart data={filteredData} layout='vertical' margin={{ top: 8, right: 16, left: 16, bottom: 8 }}>
             <XAxis type='number' hide domain={[0, 'dataMax']} />
             <YAxis type='category' dataKey='label' hide />
             <Tooltip cursor={false} formatter={(val) => [formatNumberFull(Number(val ?? 0)), 'Volume']} />

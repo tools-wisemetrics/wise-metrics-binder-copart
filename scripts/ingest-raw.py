@@ -8,6 +8,8 @@ import json
 import unicodedata
 import pandas as pd
 from pathlib import Path
+from datetime import datetime
+from collections import defaultdict
 
 import os
 from dotenv import load_dotenv
@@ -558,6 +560,67 @@ def parse_meta_ads() -> list[dict]:
 
 
 
+# ====================================================
+# 6. PARSE FUNIL GA4 (Direto da View)
+# ====================================================
+def parse_funil_ga4(view_name: str = "vw_dashboard_copart_funil_ga4") -> list[dict]:
+    rows = fetch_supabase_view(view_name)
+
+    # 1. Ordena cronologicamente pela data original (YYYY-MM-DD), pelo funil e pela ordem da etapa
+    sorted_rows = sorted(
+        rows,
+        key=lambda r: (
+            str(r.get("date") or ""),
+            str(r.get("tp_funil") or ""),
+            safe_int(r.get("ordem_funil")),
+        ),
+    )
+
+    # Agrupamento temporário preservando a ordem de inserção
+    agrupado: dict[str, dict[str, list[dict]]] = defaultdict(lambda: defaultdict(list))
+
+    for row in sorted_rows:
+        raw_date = str(row.get("date") or "").strip()
+        tp_funil = str(row.get("tp_funil") or "").strip()
+        ordem_funil = safe_int(row.get("ordem_funil"))
+        step_name = str(row.get("step_name") or "").strip()
+        total_users = safe_int(row.get("total_users"))
+
+        if not raw_date or not tp_funil or not step_name:
+            continue
+
+        # Converte '2026-10-01' (YYYY-MM-DD) para '01-10-2026' (DD-MM-YYYY)
+        try:
+            formatted_date = datetime.strptime(raw_date[:10], "%Y-%m-%d").strftime("%d-%m-%Y")
+        except ValueError:
+            formatted_date = raw_date
+
+        agrupado[formatted_date][tp_funil].append(
+            {
+                "ordemFunil": ordem_funil,
+                "stepName": step_name,
+                "totalUsers": total_users,
+            }
+        )
+
+    # 2. Converte a estrutura agrupada para um array (list) na raiz
+    funil_por_data: list[dict] = [
+        {
+            "date": data,
+            "funis": [
+                {
+                    "tpFunil": funil,
+                    "etapas": etapas,
+                }
+                for funil, etapas in funis.items()
+            ],
+        }
+        for data, funis in agrupado.items()
+    ]
+
+    return funil_por_data
+
+
 # def parse_meta_ads() -> list[dict]:
 #     path = find_raw("meta-ads_anuncios_")
 #     merged: dict[tuple[str, str], dict] = {}
@@ -1050,6 +1113,7 @@ def main() -> None:
         "new_visao_geral_midias": parse_visao_geral_midia(),
         "pacing_midia_paga": parse_pacing_midia_paga(),
         "pacing_periodo": parse_pacing_periodo(),
+        "funil_ga4": parse_funil_ga4(),
     }
     OUT.write_text(json.dumps(snapshot, ensure_ascii=False, indent=2), encoding="utf-8")
     spend = sum(c["spend"] for c in campaigns)

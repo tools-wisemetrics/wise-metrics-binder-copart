@@ -2,6 +2,8 @@
 import { useEffect, useState } from 'react';
 import { CheckCircle2 } from 'lucide-react';
 
+import { useFunnel } from '@/hooks/useFunnel';
+
 import { PageContent, SectionTitle } from '@/components/layout/page-header';
 import { FunnelChartWithBars } from '@/components/charts/funnel-chart-with-bars';
 import { FilterDateRange } from '@/components/filters/filter-date-range';
@@ -46,24 +48,59 @@ const funnelStages: FunnelStageBar[] = [
   },
 ];
 
+type EtapaTipoFunil = {
+  ordemFunil: number;
+  stepName: string;
+  totalUsers: number;
+};
+
+type TipoFunil = {
+  tpFunil: string;
+  etapas: EtapaTipoFunil[];
+};
+
+interface DadosFiltrados {
+  date: string; // "DD-MM-YYYY"
+  funis: TipoFunil[];
+}
+
+// Converte "DD-MM-YYYY" -> 20260602 (número YYYYMMDD, sem fuso horário)
+function ddMmYyyyToNumber(dateStr: string): number {
+  const [day, month, year] = dateStr.split('-').map(Number);
+  return year * 10000 + month * 100 + day;
+}
+
+function filtrarFunilPorPeriodo(
+  dados: DadosFiltrados[],
+  dataInicial?: string,
+  dataFinal?: string,
+): DadosFiltrados[] {
+  const inicio = dataInicial ? ddMmYyyyToNumber(dataInicial) : -Infinity;
+  const fim = dataFinal ? ddMmYyyyToNumber(dataFinal) : Infinity;
+
+  return dados.filter((item) => {
+    const atual = ddMmYyyyToNumber(item.date);
+    return atual >= inicio && atual <= fim;
+  });
+}
+
 function sortFunnelStagesDesc(stages: FunnelStageBar[]): FunnelStageBar[] {
   return [...stages].sort((a, b) => b.value - a.value);
 }
 
 const Funnel = () => {
   const [selectedYear, setSelectedYear] = useState<number>(new Date().getFullYear());
-  const [startDate, setStartDate] = useState('2026-08-01');
-  const [endDate, setEndDate] = useState('2026-08-31');
+  const [startDate, setStartDate] = useState('01/08/2026');
+  const [endDate, setEndDate] = useState('31/08/2026');
 
   const sortedFunnelStages = sortFunnelStagesDesc(funnelStages);
 
+  const { rawSnapshot } = useFunnel();
+
+  const sortedFunnelStages02 = filtrarFunilPorPeriodo(rawSnapshot, '01-06-2026', '05-06-2026');
+
   useEffect(() => {
-    console.log(
-      'Pacing loaded   ==========> ',
-      new Date().getMonth() + 1,
-      new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).getDate(),
-      new Date().getDate(),
-    );
+    console.log('Pacing loaded   ==========> ', sortedFunnelStages02);
   }, []);
 
   useEffect(() => {
@@ -96,7 +133,11 @@ const Funnel = () => {
 
         <div className='mb-12'></div>
 
-        <FunnelChartWithBars stages={sortedFunnelStages} title='Funil Leilão' hasFilter={true} />
+        <FunnelChartWithBars
+          sortedFunnelStages02={sortedFunnelStages02}
+          title='Funil Leilão'
+          hasFilter={true}
+        />
       </PageContent>
     </>
   );
