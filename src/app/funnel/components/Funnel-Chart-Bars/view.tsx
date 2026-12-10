@@ -46,10 +46,13 @@ function CenteredFunnelCardShape({
   const count = items.length;
   const slotWidth = (totalWidth - gap * (count - 1)) / count;
   const safeMax = globalMaxValue > 0 ? globalMaxValue : 1;
+  const minReadableWidth = Math.min(slotWidth, 160);
 
   const cardWidths = items.map((item) => {
-    const ratio = item.value / safeMax;
-    return Math.max(slotWidth * ratio, Math.min(slotWidth, Math.max(slotWidth * 0.45, 160)));
+    const ratio = Math.max(0, Math.min(1, item.value / safeMax));
+    const scaledRatio = Math.sqrt(ratio);
+    const idealWidth = minReadableWidth + (totalWidth - minReadableWidth) * scaledRatio;
+    return Math.min(slotWidth, idealWidth);
   });
 
   const centerX = totalWidth / 2;

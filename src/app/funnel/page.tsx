@@ -1,10 +1,11 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2 } from 'lucide-react';
 
 import { PageContent, SectionTitle } from '@/components/layout/page-header';
 import { FilterDateRange } from '@/components/filters/filter-date-range';
 import { FunnelChartBars } from './components/Funnel-Chart-Bars/view';
+import { FunnelLineChart } from './components/Line-Chart/view';
 import snapshotJson from '../../lib/data/raw-snapshot.json';
 
 type EtapaTipoFunil = {
@@ -46,25 +47,22 @@ function filtrarFunilPorPeriodo(
 
 const Funnel = () => {
   const [selectedYear, setSelectedYear] = useState<number>(new Date().getFullYear());
-  const [startDate, setStartDate] = useState('01/08/2026');
-  const [endDate, setEndDate] = useState('31/08/2026');
+  const [startDate, setStartDate] = useState('01/12/2026');
+  const [endDate, setEndDate] = useState('31/12/2026');
 
   const rawSnapshot = snapshotJson.funil_ga4;
 
-  const sortedFunnelStages = filtrarFunilPorPeriodo(rawSnapshot, startDate, endDate);
+  const dataFilteredByPeriod = useMemo(
+    () => filtrarFunilPorPeriodo(rawSnapshot, startDate, endDate),
+    [rawSnapshot, startDate, endDate],
+  );
 
   useEffect(() => {
     const selectedYear = localStorage.getItem('selectedYear');
     if (selectedYear) {
       console.log('YEAR STORAGE   ==> ', selectedYear);
     }
-
-    filtrarFunilPorPeriodo(rawSnapshot, startDate, endDate);
   }, []);
-
-  useEffect(() => {
-    filtrarFunilPorPeriodo(rawSnapshot, startDate, endDate);
-  }, [startDate, endDate]);
 
   return (
     <>
@@ -89,11 +87,19 @@ const Funnel = () => {
 
         <div className='mb-12'></div>
 
-        <FunnelChartBars
-          dadosFiltradosPorPeriodo={sortedFunnelStages}
-          title='Funil Leilão'
-          hasFilter={true}
-        />
+        <div className='grid grid-cols-2 gap-6'>
+          <FunnelChartBars
+            dadosFiltradosPorPeriodo={dataFilteredByPeriod}
+            title='Funil Leilão'
+            hasFilter={true}
+          />
+
+          <FunnelLineChart
+            dadosFiltradosPorPeriodo={dataFilteredByPeriod}
+            title='Evolução Diária'
+            hasFilter={false}
+          />
+        </div>
       </PageContent>
     </>
   );

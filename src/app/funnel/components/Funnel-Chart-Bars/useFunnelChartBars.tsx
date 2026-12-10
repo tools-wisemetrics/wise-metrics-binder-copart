@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 
 const subscribeToMount = () => () => {};
 const getMountedSnapshot = () => true;
@@ -156,6 +156,11 @@ export function useFunnelChartBars(dadosFiltradosPorPeriodo: TDadosFiltrados[]) 
   const handleFilterClick = (filter: TipoFunilFiltro) => {
     setActiveFilter(filter);
   };
+
+  useEffect(() => {
+    localStorage.setItem('selectedFilter_FUNNEL', activeFilter);
+    window.dispatchEvent(new Event('selectedFilter_FUNNEL_change'));
+  }, [activeFilter]);
 
   return {
     mounted,
