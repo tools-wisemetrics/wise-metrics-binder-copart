@@ -1,5 +1,22 @@
 'use client';
 
+function toIsoDate(brDate: string): string {
+  if (!brDate) return '';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(brDate)) return brDate;
+  const match = brDate.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  if (!match) return '';
+  const [, day, month, year] = match;
+  return `${year}-${month}-${day}`;
+}
+
+function toBrDate(isoDate: string): string {
+  if (!isoDate) return '';
+  const match = isoDate.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return isoDate;
+  const [, year, month, day] = match;
+  return `${day}/${month}/${year}`;
+}
+
 interface FilterDateRangeProps {
   startDate: string;
   endDate: string;
@@ -13,6 +30,9 @@ export function FilterDateRange({
   onStartDateChange,
   onEndDateChange,
 }: FilterDateRangeProps) {
+  const isoStart = toIsoDate(startDate);
+  const isoEnd = toIsoDate(endDate);
+
   return (
     <div className='sticky top-0 z-20 border-b border-[#dfe6ee] bg-white/95 backdrop-blur-md'>
       <div className='px-4 sm:px-8 py-5'>
@@ -22,9 +42,10 @@ export function FilterDateRange({
               Início
               <input
                 type='date'
-                value={startDate}
-                max={endDate || undefined}
-                onChange={(e) => onStartDateChange(e.target.value)}
+                lang='pt-BR'
+                value={isoStart}
+                max={isoEnd || undefined}
+                onChange={(e) => onStartDateChange(toBrDate(e.target.value))}
                 className='h-10 rounded-2xl border border-[#dfe6ee] bg-[#f4f7fb] px-3.5 text-sm font-semibold text-[#0b1f3a] outline-none focus:border-[#00b8cf]'
               />
             </label>
@@ -33,9 +54,10 @@ export function FilterDateRange({
               Fim
               <input
                 type='date'
-                value={endDate}
-                min={startDate || undefined}
-                onChange={(e) => onEndDateChange(e.target.value)}
+                lang='pt-BR'
+                value={isoEnd}
+                min={isoStart || undefined}
+                onChange={(e) => onEndDateChange(toBrDate(e.target.value))}
                 className='h-10 rounded-2xl border border-[#dfe6ee] bg-[#f4f7fb] px-3.5 text-sm font-semibold text-[#0b1f3a] outline-none focus:border-[#00b8cf]'
               />
             </label>
